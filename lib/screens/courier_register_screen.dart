@@ -2,8 +2,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/app_theme.dart';
 import '../models/courier_models.dart';
 import '../providers/courier_provider.dart';
+import '../widgets/app_state_views.dart';
 
 /// Registro de repartidores en dos pasos:
 /// 1) formulario de datos personales y del vehículo,
@@ -63,7 +65,10 @@ class _CourierRegisterScreenState extends ConsumerState<CourierRegisterScreen> {
       appBar: AppBar(title: const Text('Registro de repartidor')),
       body: courier.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (_, __) => AppErrorView(
+          title: 'No pudimos cargar tu registro',
+          onRetry: () => ref.invalidate(courierProvider),
+        ),
         data: (perfil) =>
             perfil == null ? _formulario() : _SeccionDocumentos(perfil: perfil),
       ),
@@ -71,76 +76,118 @@ class _CourierRegisterScreenState extends ConsumerState<CourierRegisterScreen> {
   }
 
   Widget _formulario() {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Paso 1 de 2: tus datos',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _nombreCtrl,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Nombre completo',
-                border: OutlineInputBorder(),
+            Text(
+              'Paso 1 de 2 · Tus datos',
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              validator: (v) => (v == null || v.trim().length < 3)
-                  ? 'Escribe tu nombre completo'
-                  : null,
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _telefonoCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Teléfono (10 dígitos)',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) {
-                final digitos = (v ?? '').replaceAll(RegExp(r'\D'), '');
-                return digitos.length == 10 ? null : 'Escribe un teléfono de 10 dígitos';
-              },
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Completa tu información personal y la de tu vehículo.',
+              style: textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _vehiculo,
-              decoration: const InputDecoration(
-                labelText: 'Tipo de vehículo',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'bicicleta', child: Text('Bicicleta')),
-                DropdownMenuItem(value: 'moto', child: Text('Motocicleta')),
-                DropdownMenuItem(value: 'auto', child: Text('Auto')),
-              ],
-              onChanged: (v) => setState(() => _vehiculo = v ?? 'moto'),
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: const LinearProgressIndicator(value: 0.5, minHeight: 6),
             ),
-            if (_vehiculo != 'bicicleta') ...[
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _placaCtrl,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Placa',
-                  border: OutlineInputBorder(),
+            const SizedBox(height: AppSpacing.xl),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _nombreCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Nombre completo',
+                        prefixIcon: Icon(Icons.person_outlined),
+                      ),
+                      validator: (v) => (v == null || v.trim().length < 3)
+                          ? 'Escribe tu nombre completo'
+                          : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _telefonoCtrl,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Teléfono (10 dígitos)',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                      ),
+                      validator: (v) {
+                        final digitos = (v ?? '').replaceAll(RegExp(r'\D'), '');
+                        return digitos.length == 10
+                            ? null
+                            : 'Escribe un teléfono de 10 dígitos';
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<String>(
+                      initialValue: _vehiculo,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo de vehículo',
+                        prefixIcon: Icon(Icons.two_wheeler_outlined),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'bicicleta',
+                          child: Text('Bicicleta'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'moto',
+                          child: Text('Motocicleta'),
+                        ),
+                        DropdownMenuItem(value: 'auto', child: Text('Auto')),
+                      ],
+                      onChanged: (v) =>
+                          setState(() => _vehiculo = v ?? 'moto'),
+                    ),
+                    if (_vehiculo != 'bicicleta') ...[
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _placaCtrl,
+                        textCapitalization: TextCapitalization.characters,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(
+                          labelText: 'Placa',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                        validator: (v) => (v == null || v.trim().length < 5)
+                            ? 'Escribe la placa del vehículo'
+                            : null,
+                      ),
+                    ],
+                  ],
                 ),
-                validator: (v) => (v == null || v.trim().length < 5)
-                    ? 'Escribe la placa del vehículo'
-                    : null,
               ),
-            ],
-            const SizedBox(height: 24),
+            ),
+            const SizedBox(height: AppSpacing.xl),
             FilledButton(
               onPressed: _enviando ? null : _registrar,
               child: _enviando
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: cs.onPrimary,
+                      ),
                     )
                   : const Text('Continuar'),
             ),
@@ -199,10 +246,15 @@ class _SeccionDocumentosState extends ConsumerState<_SeccionDocumentos> {
   Widget build(BuildContext context) {
     final docs = ref.watch(courierDocumentsProvider);
     final perfil = ref.watch(courierProvider).valueOrNull ?? widget.perfil;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return docs.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e')),
+      error: (_, __) => AppErrorView(
+        title: 'No pudimos cargar tus documentos',
+        onRetry: () => ref.invalidate(courierDocumentsProvider),
+      ),
       data: (mapa) {
         final completos = CourierDocType.all.every(mapa.containsKey);
         return RefreshIndicator(
@@ -211,24 +263,37 @@ class _SeccionDocumentosState extends ConsumerState<_SeccionDocumentos> {
             ref.invalidate(courierDocumentsProvider);
           },
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
-              Text('Paso 2 de 2: documentos',
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
+              Text(
+                'Paso 2 de 2 · Documentos',
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 'Sube una foto clara o un PDF (máx. 5 MB) de cada documento.',
-                style: Theme.of(context).textTheme.bodyMedium,
+                style:
+                    textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.sm),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: const LinearProgressIndicator(value: 1.0, minHeight: 6),
+              ),
+              const SizedBox(height: AppSpacing.lg),
               _BannerEstado(perfil: perfil, documentosCompletos: completos),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               for (final tipo in CourierDocType.all)
-                _TarjetaDocumento(
-                  tipo: tipo,
-                  documento: mapa[tipo],
-                  subiendo: _subiendo.contains(tipo),
-                  onSubir: () => _subir(tipo),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: _TarjetaDocumento(
+                    tipo: tipo,
+                    documento: mapa[tipo],
+                    subiendo: _subiendo.contains(tipo),
+                    onSubir: () => _subir(tipo),
+                  ),
                 ),
             ],
           ),
@@ -242,7 +307,10 @@ class _BannerEstado extends StatelessWidget {
   final Courier perfil;
   final bool documentosCompletos;
 
-  const _BannerEstado({required this.perfil, required this.documentosCompletos});
+  const _BannerEstado({
+    required this.perfil,
+    required this.documentosCompletos,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -251,35 +319,42 @@ class _BannerEstado extends StatelessWidget {
     late final String texto;
 
     if (perfil.isApproved) {
-      icono = Icons.verified;
-      color = Colors.green;
+      icono = Icons.verified_outlined;
+      color = Colors.green.shade700;
       texto = '¡Tu cuenta está aprobada! Ya puedes conectarte.';
     } else if (perfil.status == 'rejected') {
       icono = Icons.error_outline;
-      color = Colors.red;
-      texto = 'Tu solicitud fue rechazada. Revisa tus documentos y vuelve a subirlos.';
+      color = Colors.red.shade700;
+      texto =
+          'Tu solicitud fue rechazada. Revisa tus documentos y vuelve a subirlos.';
     } else if (!documentosCompletos) {
-      icono = Icons.upload_file;
-      color = Colors.orange;
+      icono = Icons.upload_file_outlined;
+      color = Colors.orange.shade800;
       texto = 'Sube los tres documentos para que revisemos tu solicitud.';
     } else {
-      icono = Icons.hourglass_top;
-      color = Colors.blue;
-      texto = 'Tus documentos están en revisión. Desliza hacia abajo para actualizar.';
+      icono = Icons.hourglass_top_outlined;
+      color = Colors.blue.shade700;
+      texto =
+          'Tus documentos están en revisión. Desliza hacia abajo para actualizar.';
     }
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
           Icon(icono, color: color),
-          const SizedBox(width: 12),
-          Expanded(child: Text(texto)),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              texto,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
         ],
       ),
     );
@@ -301,29 +376,52 @@ class _TarjetaDocumento extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final (etiqueta, color) = switch (documento?.status) {
-      null => ('Sin subir', Colors.grey),
-      'approved' => ('Aprobado', Colors.green),
-      'rejected' => ('Rechazado', Colors.red),
-      _ => ('En revisión', Colors.orange),
+      null => ('Sin subir', cs.onSurfaceVariant),
+      'approved' => ('Aprobado', Colors.green.shade700),
+      'rejected' => ('Rechazado', Colors.red.shade700),
+      _ => ('En revisión', Colors.orange.shade800),
     };
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
-        leading: Icon(
-          documento == null ? Icons.description_outlined : Icons.description,
-          color: color,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.xs,
         ),
-        title: Text(CourierDocType.label(tipo)),
-        subtitle: Text(etiqueta, style: TextStyle(color: color)),
+        leading: Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Icon(
+            documento == null
+                ? Icons.description_outlined
+                : Icons.task_outlined,
+            color: color,
+          ),
+        ),
+        title: Text(
+          CourierDocType.label(tipo),
+          style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          etiqueta,
+          style: textTheme.labelMedium?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         trailing: subiendo
             ? const SizedBox(
                 height: 24,
                 width: 24,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : TextButton(
+            : FilledButton.tonal(
                 onPressed: onSubir,
                 child: Text(documento == null ? 'Subir' : 'Reemplazar'),
               ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_stripe/flutter_stripe.dart' show Stripe;
 
+import 'core/app_theme.dart';
 import 'core/stripe_config.dart';
 import 'core/supabase_client.dart';
 import 'providers/auth_provider.dart';
@@ -33,10 +34,9 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Delivery App',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.deepOrange,
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
       home: const AuthGate(),
     );
   }

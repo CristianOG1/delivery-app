@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/supabase_client.dart';
 import '../models/courier_models.dart';
+import '../models/tracking_models.dart';
 
 const _bucketDocumentos = 'courier-documents';
 
@@ -48,7 +49,9 @@ class CourierController extends AsyncNotifier<Courier?> {
           'full_name': fullName.trim(),
           'phone': phone.trim(),
           'vehicle_type': vehicleType,
-          'plate': (plate == null || plate.trim().isEmpty) ? null : plate.trim().toUpperCase(),
+          'plate': (plate == null || plate.trim().isEmpty)
+              ? null
+              : plate.trim().toUpperCase(),
         })
         .select()
         .single();
@@ -70,6 +73,59 @@ class CourierController extends AsyncNotifier<Courier?> {
         .select()
         .single();
     state = AsyncData(Courier.fromMap(fila));
+    ref.invalidate(courierDispatchProvider);
+  }
+
+  /// Acepta un pedido disponible de forma atómica (RPC `accept_order_delivery`).
+  Future<void> acceptOrder(String orderId) async {
+    try {
+      await supabase.rpc(
+        'accept_order_delivery',
+        params: {'p_order_id': orderId},
+      );
+    } on PostgrestException catch (e) {
+      throw Exception(
+        e.message.isNotEmpty
+            ? e.message
+            : 'El pedido ya fue tomado por otro repartidor.',
+      );
+    }
+  }
+
+  /// Avanza la etapa del viaje activo (RPC `advance_delivery_status`).
+  Future<void> advanceDeliveryStatus(String orderId, String newStatus) async {
+    try {
+      await supabase.rpc(
+        'advance_delivery_status',
+        params: {
+          'p_order_id': orderId,
+          'p_new_status': newStatus,
+        },
+      );
+      if (newStatus == OrderStage.delivered) {
+        ref.invalidate(courierTripsProvider);
+      }
+    } on PostgrestException catch (e) {
+      throw Exception(
+        e.message.isNotEmpty
+            ? e.message
+            : 'No se pudo actualizar el estado del pedido.',
+      );
+    }
+  }
+
+  /// Guarda respaldo de ubicación en BD (solo las 3 columnas permitidas por GRANT).
+  Future<void> updateCourierLocation({
+    required String orderId,
+    required double lat,
+    required double lng,
+    required double heading,
+  }) async {
+    await supabase.from('order_tracking').update({
+      'courier_lat': lat,
+      'courier_lng': lng,
+      'courier_heading': heading,
+    }).eq('order_id', orderId);
   }
 
   /// Vuelve a leer el perfil (por ejemplo, para ver si ya fue aprobado).
@@ -78,6 +134,42 @@ class CourierController extends AsyncNotifier<Courier?> {
     await future;
   }
 }
+
+/// Stream en vivo de `order_tracking` visible para el repartidor (RLS devuelve
+/// tanto los pedidos disponibles como su viaje asignado).
+final courierDispatchProvider =
+    StreamProvider.autoDispose<List<OrderTracking>>((ref) {
+  final user = supabase.auth.currentUser;
+  if (user == null) return const Stream.empty();
+
+  return supabase
+      .from('order_tracking')
+      .stream(primaryKey: ['order_id'])
+      .map((filas) => filas.map(OrderTracking.fromMap).toList());
+});
+
+/// Pedidos disponibles (`courier_id == null` y `stage == 'preparing'`).
+final availableOrdersProvider =
+    Provider.autoDispose<AsyncValue<List<OrderTracking>>>((ref) {
+  return ref.watch(courierDispatchProvider).whenData(
+        (lista) => lista
+            .where((t) => t.courierId == null && t.isPreparing)
+            .toList(),
+      );
+});
+
+/// Viaje actualmente en curso del repartidor (`assigned`, `picked_up` o `arriving`).
+final activeDeliveryProvider =
+    Provider.autoDispose<AsyncValue<OrderTracking?>>((ref) {
+  final userId = supabase.auth.currentUser?.id;
+  return ref.watch(courierDispatchProvider).whenData((lista) {
+    if (userId == null) return null;
+    for (final t in lista) {
+      if (t.courierId == userId && t.isActiveDelivery) return t;
+    }
+    return null;
+  });
+});
 
 /// Documentos subidos por el repartidor, indexados por tipo.
 final courierDocumentsProvider = AsyncNotifierProvider.autoDispose<
@@ -92,8 +184,10 @@ class CourierDocumentsController
     final user = supabase.auth.currentUser;
     if (user == null) return {};
 
-    final filas =
-        await supabase.from('courier_documents').select().eq('courier_id', user.id);
+    final filas = await supabase
+        .from('courier_documents')
+        .select()
+        .eq('courier_id', user.id);
     final docs = filas.map<CourierDocument>(CourierDocument.fromMap);
     return {for (final d in docs) d.docType: d};
   }

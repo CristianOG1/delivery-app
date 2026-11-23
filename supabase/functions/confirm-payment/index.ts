@@ -6,7 +6,8 @@
 //
 // Secreto requerido: STRIPE_SECRET_KEY (sk_test_...).
 
-import { createClient } from 'npm:@supabase/supabase-js@2'
+// Versión EXACTA, igual que create-payment-intent y stripe-webhook.
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

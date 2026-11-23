@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../core/supabase_client.dart';
 import '../models/app_user.dart';
+import 'cart_provider.dart';
 
 /// Escucha en tiempo real los cambios de sesión (login, logout, token
 /// refrescado). Gracias a esto, si el usuario ya inició sesión antes,
@@ -68,6 +69,7 @@ class AuthController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       await supabase.auth.signOut();
+      ref.read(cartProvider.notifier).clear();
     });
   }
 

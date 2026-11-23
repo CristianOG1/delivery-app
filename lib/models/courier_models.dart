@@ -111,12 +111,21 @@ class DeliveryTrip {
       );
 }
 
-/// Total de ganancias y número de viajes de un periodo.
+/// Total de ganancias, desglose, viajes y distancia de un periodo.
 class PeriodEarnings {
   final int trips;
-  final double total;
+  final double earnings;
+  final double tip;
+  final double distanceKm;
 
-  const PeriodEarnings(this.trips, this.total);
+  const PeriodEarnings({
+    required this.trips,
+    required this.earnings,
+    this.tip = 0,
+    this.distanceKm = 0,
+  });
+
+  double get total => earnings + tip;
 }
 
 /// Resumen de ganancias (solo cuenta viajes completados).
@@ -139,10 +148,13 @@ class EarningsSummary {
     final inicioMes = DateTime(ahora.year, ahora.month, 1);
 
     PeriodEarnings suma(DateTime desde) {
-      final viajes = trips.where((t) => t.isCompleted && !t.completedAt.isBefore(desde));
+      final viajes =
+          trips.where((t) => t.isCompleted && !t.completedAt.isBefore(desde));
       return PeriodEarnings(
-        viajes.length,
-        viajes.fold<double>(0, (acc, t) => acc + t.total),
+        trips: viajes.length,
+        earnings: viajes.fold<double>(0, (acc, t) => acc + t.earnings),
+        tip: viajes.fold<double>(0, (acc, t) => acc + t.tip),
+        distanceKm: viajes.fold<double>(0, (acc, t) => acc + t.distanceKm),
       );
     }
 

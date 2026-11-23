@@ -8,7 +8,15 @@ import '../models/menu_item.dart';
 class CartNotifier extends StateNotifier<List<CartItem>> {
   CartNotifier() : super([]);
 
-  void addItem(MenuItem menuItem, {int quantity = 1}) {
+  /// Indica si el carrito ya contiene platillos de otro restaurante.
+  bool esOtroRestaurante(MenuItem menuItem) =>
+      state.isNotEmpty && state.first.menuItem.restaurantId != menuItem.restaurantId;
+
+  /// Agrega un platillo al carrito. Devuelve `false` sin modificar el estado
+  /// si pertenece a un restaurante distinto al actual.
+  bool addItem(MenuItem menuItem, {int quantity = 1}) {
+    if (esOtroRestaurante(menuItem)) return false;
+
     final index = state.indexWhere((c) => c.menuItem.id == menuItem.id);
 
     if (index == -1) {
@@ -19,6 +27,12 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
           updated[index].copyWith(quantity: updated[index].quantity + quantity);
       state = updated;
     }
+    return true;
+  }
+
+  /// Vacía el carrito actual y agrega el nuevo platillo.
+  void replaceWith(MenuItem menuItem, {int quantity = 1}) {
+    state = [CartItem(menuItem: menuItem, quantity: quantity)];
   }
 
   void updateQuantity(String menuItemId, int quantity) {

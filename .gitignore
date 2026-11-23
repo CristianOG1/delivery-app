@@ -59,3 +59,5 @@ app.*.map.json
 
 # Node: el proyecto es Flutter; esto es residuo del instalador de skills
 node_modules/
+
+.agents

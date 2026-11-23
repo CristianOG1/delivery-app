@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/app_theme.dart';
 import '../models/restaurant.dart';
 import '../providers/catalog_provider.dart';
+import '../widgets/app_network_image.dart';
+import '../widgets/app_state_views.dart';
 import '../widgets/menu_item_card.dart';
 import 'menu_item_detail_screen.dart';
 
@@ -14,69 +17,162 @@ class RestaurantDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final menuItemsAsync = ref.watch(restaurantMenuItemsProvider(restaurant.id));
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 220,
+            expandedHeight: 230,
             pinned: true,
+            foregroundColor: Colors.white,
+            backgroundColor: cs.primary,
             flexibleSpace: FlexibleSpaceBar(
-              title: Text(restaurant.name),
-              background: restaurant.imageUrl != null
-                  ? Image.network(
-                      restaurant.imageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(color: Colors.grey.shade400),
-                    )
-                  : Container(color: Colors.grey.shade400),
+              title: Text(
+                restaurant.name,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              background: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppNetworkImage(
+                    url: restaurant.imageUrl,
+                    fallbackIcon: Icons.restaurant_outlined,
+                    fallbackIconSize: 48,
+                  ),
+                  // Scrim superior e inferior para legibilidad del botón atrás y título.
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x55000000),
+                          Color(0x00000000),
+                          Color(0xB8000000),
+                        ],
+                        stops: [0.0, 0.45, 1.0],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(Icons.star, size: 18, color: Colors.amber),
-                      const SizedBox(width: 4),
-                      Text(restaurant.rating.toStringAsFixed(1)),
-                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.star_rounded,
+                              size: 16,
+                              color: Colors.amber.shade700,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              restaurant.rating.toStringAsFixed(1),
+                              style: textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       if (restaurant.category != null)
                         Chip(
                           label: Text(restaurant.category!),
                           visualDensity: VisualDensity.compact,
                         ),
-                      const Spacer(),
-                      Icon(
-                        restaurant.isOpen ? Icons.circle : Icons.circle_outlined,
-                        size: 10,
-                        color: restaurant.isOpen ? Colors.green : Colors.red,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (restaurant.isOpen ? Colors.green : cs.error)
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.circle,
+                              size: 8,
+                              color: restaurant.isOpen ? Colors.green : cs.error,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              restaurant.isOpen ? 'Abierto' : 'Cerrado',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: restaurant.isOpen
+                                    ? Colors.green.shade700
+                                    : cs.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 4),
-                      Text(restaurant.isOpen ? 'Abierto' : 'Cerrado'),
                     ],
                   ),
                   if (restaurant.address != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
-                        const SizedBox(width: 4),
-                        Expanded(child: Text(restaurant.address!, style: TextStyle(color: Colors.grey.shade700))),
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            restaurant.address!,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
                   if (restaurant.description != null) ...[
-                    const SizedBox(height: 12),
-                    Text(restaurant.description!),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      restaurant.description!,
+                      style: textTheme.bodyMedium,
+                    ),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppSpacing.xl),
                   Text(
                     'Menú',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -85,13 +181,19 @@ class RestaurantDetailScreen extends ConsumerWidget {
           menuItemsAsync.when(
             data: (items) => items.isEmpty
                 ? const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: Text('Este restaurante aún no tiene platillos')),
+                    child: AppEmptyView(
+                      icon: Icons.restaurant_menu_outlined,
+                      title: 'Este restaurante aún no tiene platillos',
+                      subtitle: 'Vuelve más tarde para ver su menú disponible.',
                     ),
                   )
                 : SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.xl,
+                    ),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -101,7 +203,8 @@ class RestaurantDetailScreen extends ConsumerWidget {
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (_) => MenuItemDetailScreen(item: item),
+                                  builder: (_) =>
+                                      MenuItemDetailScreen(item: item),
                                 ),
                               );
                             },
@@ -113,14 +216,15 @@ class RestaurantDetailScreen extends ConsumerWidget {
                   ),
             loading: () => const SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: EdgeInsets.all(AppSpacing.xl),
                 child: Center(child: CircularProgressIndicator()),
               ),
             ),
-            error: (err, _) => SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(child: Text('Error: $err')),
+            error: (_, __) => SliverToBoxAdapter(
+              child: AppErrorView(
+                title: 'No pudimos cargar el menú',
+                onRetry: () =>
+                    ref.invalidate(restaurantMenuItemsProvider(restaurant.id)),
               ),
             ),
           ),

@@ -3,9 +3,11 @@ import 'package:flutter_stripe/flutter_stripe.dart'
     show Stripe, StripeException, FailureCode, SetupPaymentSheetParameters;
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
+import '../core/formatters.dart';
 import '../core/supabase_client.dart';
 import '../models/cart_item.dart';
 import '../models/order_receipt.dart';
+import '../models/tracking_models.dart';
 import 'cart_provider.dart';
 
 /// Error con un mensaje listo para mostrarle al usuario.
@@ -31,14 +33,14 @@ class CheckoutController extends AutoDisposeAsyncNotifier<OrderReceipt?> {
   @override
   Future<OrderReceipt?> build() async => null;
 
-  Future<void> pay() async {
+  Future<void> pay({DeliveryLocation? dropoff, double tip = 0}) async {
     final items = ref.read(cartProvider);
     if (items.isEmpty) return;
 
     state = const AsyncLoading();
 
     try {
-      final receipt = await _procesarPago(items);
+      final receipt = await _procesarPago(items, dropoff, tip);
       state = AsyncData(receipt);
     } on StripeException catch (e) {
       if (e.error.code == FailureCode.Canceled) {
@@ -59,7 +61,11 @@ class CheckoutController extends AutoDisposeAsyncNotifier<OrderReceipt?> {
     }
   }
 
-  Future<OrderReceipt> _procesarPago(List<CartItem> items) async {
+  Future<OrderReceipt> _procesarPago(
+    List<CartItem> items,
+    DeliveryLocation? dropoff,
+    double tip,
+  ) async {
     // 1. Crear pedido + cobro en el servidor. Solo mandamos ids y cantidades:
     //    el precio lo lee el servidor de la base de datos, no de la app.
     final intentRes = await supabase.functions.invoke(
@@ -69,6 +75,13 @@ class CheckoutController extends AutoDisposeAsyncNotifier<OrderReceipt?> {
           for (final c in items)
             {'menu_item_id': c.menuItem.id, 'quantity': c.quantity},
         ],
+        if (tip > 0) 'tip': tip,
+        if (dropoff != null && dropoff.address.trim().isNotEmpty)
+          'dropoff_address': dropoff.address.trim(),
+        if (dropoff != null && dropoff.hasCoordinates) ...{
+          'dropoff_lat': dropoff.lat,
+          'dropoff_lng': dropoff.lng,
+        },
       },
     );
     final intentData = intentRes.data as Map<String, dynamic>;
@@ -94,7 +107,7 @@ class CheckoutController extends AutoDisposeAsyncNotifier<OrderReceipt?> {
     if (confirmData['status'] != 'paid') {
       throw CheckoutException(
         'No pudimos confirmar tu pago. Si te lo cobraron, guarda este número '
-        'de pedido: ${orderId.substring(0, 8).toUpperCase()}',
+        'de pedido: ${codigoCorto(orderId)}',
       );
     }
 

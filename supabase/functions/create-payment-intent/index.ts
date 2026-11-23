@@ -4,7 +4,8 @@
 //
 // Secreto requerido: STRIPE_SECRET_KEY (sk_test_...), en Supabase -> Edge Functions -> Secrets.
 
-import { createClient } from 'npm:@supabase/supabase-js@2'
+// Versión EXACTA: evita que un release del SDK cambie el comportamiento del pago.
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -43,6 +44,31 @@ Deno.serve(async (req) => {
     if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
       return json({ error: 'Tu carrito está vacío.' }, 400)
     }
+
+    // Dirección exacta de entrega (opcional, la manda la app si el usuario
+    // eligió una ubicación en el mapa). Se valida aquí para no guardar basura.
+    const rawAddress = typeof body?.dropoff_address === 'string'
+      ? body.dropoff_address.trim().slice(0, 500)
+      : ''
+    const dropoffAddress = rawAddress.length > 0 ? rawAddress : null
+    const dropoffLat = body?.dropoff_lat != null ? Number(body.dropoff_lat) : null
+    const dropoffLng = body?.dropoff_lng != null ? Number(body.dropoff_lng) : null
+    if ((dropoffLat == null) !== (dropoffLng == null)) {
+      return json({ error: 'Debes enviar latitud y longitud de entrega juntas.' }, 400)
+    }
+    if (dropoffLat != null && (!Number.isFinite(dropoffLat) || dropoffLat < -90 || dropoffLat > 90)) {
+      return json({ error: 'Latitud de entrega inválida.' }, 400)
+    }
+    if (dropoffLng != null && (!Number.isFinite(dropoffLng) || dropoffLng < -180 || dropoffLng > 180)) {
+      return json({ error: 'Longitud de entrega inválida.' }, 400)
+    }
+
+    // Propina opcional del cliente (0..500).
+    const tip = body?.tip != null ? Number(body.tip) : 0
+    if (!Number.isFinite(tip) || tip < 0 || tip > 500) {
+      return json({ error: 'Propina inválida.' }, 400)
+    }
+
     const cantidades = new Map<string, number>()
     for (const it of items) {
       const id = String(it?.menu_item_id ?? '')
@@ -79,12 +105,24 @@ Deno.serve(async (req) => {
         quantity: qty,
       }
     })
+    // Sumar la propina al total (en centavos).
+    const tipCentavos = Math.round(tip * 100)
+    totalCentavos += tipCentavos
     if (totalCentavos <= 0) return json({ error: 'El total del pedido no es válido.' }, 400)
 
     // 4. Crear el pedido en estado "pending".
     const { data: pedido, error: pedidoError } = await admin
       .from('orders')
-      .insert({ user_id: user.id, total: totalCentavos / 100, currency: 'mxn', status: 'pending' })
+      .insert({
+        user_id: user.id,
+        total: totalCentavos / 100,
+        currency: 'mxn',
+        status: 'pending',
+        dropoff_address: dropoffAddress,
+        dropoff_lat: dropoffLat,
+        dropoff_lng: dropoffLng,
+        tip: tip,
+      })
       .select('id')
       .single()
     if (pedidoError) throw pedidoError
@@ -121,10 +159,23 @@ Deno.serve(async (req) => {
       return json({ error: intent?.error?.message ?? 'Stripe rechazó la solicitud.' }, 502)
     }
 
-    await admin
+    // 6. Guardar el id del cobro. Si esto falla, el pedido quedaría sin forma de
+    //    conciliarse con Stripe: se cancela el cobro y se aborta la operación.
+    const { error: intentError } = await admin
       .from('orders')
       .update({ stripe_payment_intent_id: intent.id })
       .eq('id', pedido.id)
+
+    if (intentError) {
+      console.error('No se pudo guardar stripe_payment_intent_id', intentError)
+      // El cobro ya existe en Stripe: se cancela para que nadie pueda pagarlo.
+      await fetch(`https://api.stripe.com/v1/payment_intents/${intent.id}/cancel`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${stripeKey}` },
+      })
+      await admin.from('orders').update({ status: 'failed' }).eq('id', pedido.id)
+      return json({ error: 'Error interno al preparar el pago.' }, 500)
+    }
 
     return json({
       client_secret: intent.client_secret,

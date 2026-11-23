@@ -11,13 +11,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// y leerlas aquí con String.fromEnvironment(...).
 class SupabaseConfig {
   static const String url = 'https://ofvwnelehovrjcgofawq.supabase.co';
-  static const String anonKey = 'sb_publishable_tNjPC2ct0vENT9cPpb9AcA_PU9DSc1u';
+  static const String publishableKey =
+      'sb_publishable_tNjPC2ct0vENT9cPpb9AcA_PU9DSc1u';
 
   /// Inicializa Supabase. Se llama una sola vez, en main().
   static Future<void> initialize() async {
     await Supabase.initialize(
       url: url,
-      anonKey: anonKey,
+      publishableKey: publishableKey,
     );
   }
 }

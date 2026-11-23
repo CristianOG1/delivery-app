@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/app_theme.dart';
+import '../core/formatters.dart';
 import '../models/menu_item.dart';
 import '../providers/cart_provider.dart';
+import '../widgets/app_network_image.dart';
 
 class MenuItemDetailScreen extends ConsumerStatefulWidget {
   final MenuItem item;
@@ -10,14 +13,40 @@ class MenuItemDetailScreen extends ConsumerStatefulWidget {
   const MenuItemDetailScreen({super.key, required this.item});
 
   @override
-  ConsumerState<MenuItemDetailScreen> createState() => _MenuItemDetailScreenState();
+  ConsumerState<MenuItemDetailScreen> createState() =>
+      _MenuItemDetailScreenState();
 }
 
 class _MenuItemDetailScreenState extends ConsumerState<MenuItemDetailScreen> {
   int _quantity = 1;
 
-  void _addToCart() {
-    ref.read(cartProvider.notifier).addItem(widget.item, quantity: _quantity);
+  Future<void> _addToCart() async {
+    final notifier = ref.read(cartProvider.notifier);
+
+    if (!notifier.addItem(widget.item, quantity: _quantity)) {
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('¿Cambiar de restaurante?'),
+          content: Text(
+            'Tu carrito tiene platillos de otro restaurante. '
+            '¿Deseas vaciarlo y agregar "${widget.item.name}"?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Vaciar y agregar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmar != true || !mounted) return;
+      notifier.replaceWith(widget.item, quantity: _quantity);
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -31,7 +60,8 @@ class _MenuItemDetailScreenState extends ConsumerState<MenuItemDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final primary = Theme.of(context).colorScheme.primary;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(title: Text(item.name)),
@@ -42,56 +72,104 @@ class _MenuItemDetailScreenState extends ConsumerState<MenuItemDetailScreen> {
             children: [
               AspectRatio(
                 aspectRatio: 16 / 10,
-                child: item.imageUrl != null
-                    ? Image.network(
-                        item.imageUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: Colors.grey.shade300),
-                      )
-                    : Container(color: Colors.grey.shade300),
+                child: AppNetworkImage(
+                  url: item.imageUrl,
+                  fallbackIcon: Icons.fastfood_outlined,
+                  fallbackIconSize: 48,
+                ),
               ),
               Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       item.name,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     if (item.restaurantName != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        item.restaurantName!,
-                        style: TextStyle(color: Colors.grey.shade300),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.storefront_outlined,
+                            size: 16,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              item.restaurantName!,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     Text(
-                      '\$${item.price.toStringAsFixed(2)}',
-                      style: TextStyle(color: primary, fontWeight: FontWeight.bold, fontSize: 20),
+                      formatoMoneda(item.price),
+                      style: textTheme.headlineSmall?.copyWith(
+                        color: cs.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     if (item.description != null) ...[
-                      const SizedBox(height: 16),
-                      Text(item.description!, style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        item.description!,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          height: 1.45,
+                        ),
+                      ),
                     ],
-                    const SizedBox(height: 24),
-                    Row(
-                      children: [
-                        const Text('Cantidad', style: TextStyle(fontWeight: FontWeight.w600)),
-                        const Spacer(),
-                        IconButton(
-                          icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: _quantity > 1
-                              ? () => setState(() => _quantity--)
-                              : null,
+                    const SizedBox(height: AppSpacing.xl),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.sm,
                         ),
-                        Text('$_quantity', style: const TextStyle(fontSize: 16)),
-                        IconButton(
-                          icon: const Icon(Icons.add_circle_outline),
-                          onPressed: () => setState(() => _quantity++),
+                        child: Row(
+                          children: [
+                            Text(
+                              'Cantidad',
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: 'Disminuir cantidad',
+                              icon: const Icon(Icons.remove_circle_outline),
+                              onPressed: _quantity > 1
+                                  ? () => setState(() => _quantity--)
+                                  : null,
+                            ),
+                            SizedBox(
+                              width: 32,
+                              child: Text(
+                                '$_quantity',
+                                textAlign: TextAlign.center,
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Aumentar cantidad',
+                              icon: const Icon(Icons.add_circle_outline),
+                              onPressed: () => setState(() => _quantity++),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -101,14 +179,24 @@ class _MenuItemDetailScreenState extends ConsumerState<MenuItemDetailScreen> {
         ),
       ),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: cs.surface,
+            border: Border(
+              top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)),
+            ),
+          ),
+          child: FilledButton.icon(
             onPressed: item.isAvailable ? _addToCart : null,
-            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-            child: Text(
+            icon: Icon(
               item.isAvailable
-                  ? 'Agregar al carrito · \$${(item.price * _quantity).toStringAsFixed(2)}'
+                  ? Icons.add_shopping_cart_outlined
+                  : Icons.block_outlined,
+            ),
+            label: Text(
+              item.isAvailable
+                  ? 'Agregar · ${formatoMoneda(item.price * _quantity)}'
                   : 'No disponible',
             ),
           ),

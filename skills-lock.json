@@ -1,6 +1,18 @@
 {
   "version": 1,
   "skills": {
+    "flutter-improve-design": {
+      "source": "kamranbekirovyz/skills",
+      "sourceType": "github",
+      "skillPath": "flutter-improve-design/SKILL.md",
+      "computedHash": "5071b86878c3fa1b9f493eebdd0fcf1293ed56bf0c2bd7086dc15bebe7729924"
+    },
+    "ponytail": {
+      "source": "dietrichgebert/ponytail",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "computedHash": "9feedbe220d039ba30720217b3fce16214817063fb54a48843d89368c86554e9"
+    },
     "supabase": {
       "source": "supabase/agent-skills",
       "sourceType": "github",
@@ -12,6 +24,12 @@
       "sourceType": "github",
       "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
       "computedHash": "128fac78002d916c8ca908245d398e634f540d8bcf20915b2b2359aeb18eba59"
+    },
+    "ui-ux-pro-max": {
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "computedHash": "6d93c4b8d585e35f3c0f992a90bf59d05b98c9192b42d06f48aac72bee4816c9"
     }
   }
 }

@@ -1,3 +1,5 @@
+import '../core/formatters.dart';
+
 /// Una línea del recibo (un platillo con su cantidad). Guardamos el nombre y el
 /// precio tal como estaban al pagar, para que el recibo no cambie si después
 /// editan el menú.
@@ -45,8 +47,7 @@ class OrderReceipt {
   });
 
   /// Número corto para mostrar al cliente (primeros 8 caracteres del id).
-  String get number =>
-      (id.length >= 8 ? id.substring(0, 8) : id).toUpperCase();
+  String get number => codigoCorto(id);
 
   factory OrderReceipt.fromMap(Map<String, dynamic> map) {
     final rawItems = map['order_items'] as List<dynamic>? ?? [];
