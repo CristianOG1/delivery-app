@@ -76,6 +76,7 @@ class _MenuItemDetailScreenState extends ConsumerState<MenuItemDetailScreen> {
                   url: item.imageUrl,
                   fallbackIcon: Icons.fastfood_outlined,
                   fallbackIconSize: 48,
+                  memCacheWidth: 1080,
                 ),
               ),
               Padding(

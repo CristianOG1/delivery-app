@@ -43,6 +43,7 @@ class RestaurantDetailScreen extends ConsumerWidget {
                     url: restaurant.imageUrl,
                     fallbackIcon: Icons.restaurant_outlined,
                     fallbackIconSize: 48,
+                    memCacheWidth: 1080,
                   ),
                   // Scrim superior e inferior para legibilidad del botón atrás y título.
                   const DecoratedBox(

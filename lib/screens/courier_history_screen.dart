@@ -31,32 +31,57 @@ class CourierHistoryScreen extends ConsumerWidget {
             ref.invalidate(courierTripsProvider);
             await ref.read(courierTripsProvider.future);
           },
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            children: [
-              if (resumen.valueOrNull case final r?) ...[
-                EarningsBreakdownCard(summary: r),
-                const SizedBox(height: AppSpacing.xl),
-              ],
-              Text(
-                'Viajes recientes',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (resumen.valueOrNull case final r?) ...[
+                        EarningsBreakdownCard(summary: r),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      Text(
+                        'Viajes recientes',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
               if (lista.isEmpty)
-                const AppEmptyView(
-                  icon: Icons.directions_bike_outlined,
-                  title: 'Aún no tienes viajes',
-                  subtitle: 'Tus entregas completadas aparecerán aquí.',
+                const SliverToBoxAdapter(
+                  child: AppEmptyView(
+                    icon: Icons.directions_bike_outlined,
+                    title: 'Aún no tienes viajes',
+                    subtitle: 'Tus entregas completadas aparecerán aquí.',
+                  ),
                 )
               else
-                for (final v in lista)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: _TarjetaViaje(viaje: v),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
                   ),
+                  sliver: SliverList.builder(
+                    itemCount: lista.length,
+                    itemBuilder: (_, index) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: _TarjetaViaje(viaje: lista[index]),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

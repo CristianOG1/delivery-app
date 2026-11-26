@@ -2,6 +2,7 @@ import 'package:delivery_app/main.dart';
 import 'package:delivery_app/models/app_user.dart';
 import 'package:delivery_app/providers/auth_provider.dart';
 import 'package:delivery_app/providers/catalog_provider.dart';
+import 'package:delivery_app/providers/tracking_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,6 +38,7 @@ void main() {
           featuredItemsProvider.overrideWith((ref) async => []),
           restaurantsProvider.overrideWith((ref) async => []),
           allMenuItemsProvider.overrideWith((ref) async => []),
+          myOrdersProvider.overrideWith((ref) async => []),
         ],
         child: const MyApp(),
       ),
